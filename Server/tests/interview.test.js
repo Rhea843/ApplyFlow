@@ -5,6 +5,12 @@ import jwt from 'jsonwebtoken';
 
 
 const createdInterviewIds = [];
+const createdApplicationIds = [];
+const createdCompanyIds = [];
+
+let ownedInterviewApplicationId;
+let ownedAppliedApplicationId;
+let foreignApplicationId;
 
 const userId = '91e19194-0431-4a43-ba1a-7e499ee80c33';
 const otherUserId = 'b8e5f7ab-3db2-40b8-a44a-9fa3dd39bbcc';
@@ -20,6 +26,87 @@ const otherToken = jwt.sign(
   process.env.JWT_SECRET,
   { expiresIn: '1h' }
 );
+
+beforeAll(async () => {
+  const uniqueId = Date.now();
+
+  // Create a company owned by the authenticated user
+  const companyResponse = await request(app)
+    .post('/api/companies')
+    .set('Authorization', `Bearer ${token}`)
+    .send({
+      name: `Interview Test Company ${uniqueId}`
+    });
+
+  expect(companyResponse.status).toBe(201);
+
+  const companyId = companyResponse.body.data.id;
+  createdCompanyIds.push(companyId);
+
+  // Create an Interview-status application
+  const interviewApplicationResponse = await request(app)
+    .post('/api/applications')
+    .set('Authorization', `Bearer ${token}`)
+    .send({
+      dateapplied: '2026-11-25',
+      companyid: companyId,
+      position: 'Backend Developer',
+      location: 'Lagos',
+      status: 'Interview'
+    });
+
+  expect(interviewApplicationResponse.status).toBe(201);
+
+  ownedInterviewApplicationId = interviewApplicationResponse.body.id;
+  createdApplicationIds.push(ownedInterviewApplicationId);
+
+  // Create an Applied-status application for the 409 test
+  const appliedApplicationResponse = await request(app)
+    .post('/api/applications')
+    .set('Authorization', `Bearer ${token}`)
+    .send({
+      dateapplied: '2026-11-25',
+      companyid: companyId,
+      position: 'Frontend Developer',
+      location: 'Lagos',
+      status: 'Applied'
+    });
+
+  expect(appliedApplicationResponse.status).toBe(201);
+
+  ownedAppliedApplicationId = appliedApplicationResponse.body.id;
+  createdApplicationIds.push(ownedAppliedApplicationId);
+
+  // Create a company owned by the second user
+  const foreignCompanyResponse = await request(app)
+    .post('/api/companies')
+    .set('Authorization', `Bearer ${otherToken}`)
+    .send({
+      name: `Foreign Interview Test Company ${uniqueId}`
+    });
+
+  expect(foreignCompanyResponse.status).toBe(201);
+
+  const foreignCompanyId = foreignCompanyResponse.body.data.id;
+  createdCompanyIds.push(foreignCompanyId);
+
+  // Create an Interview-status application owned by the second user
+  const foreignApplicationResponse = await request(app)
+    .post('/api/applications')
+    .set('Authorization', `Bearer ${otherToken}`)
+    .send({
+      dateapplied: '2026-11-25',
+      companyid: foreignCompanyId,
+      position: 'Software Engineer',
+      location: 'Lagos',
+      status: 'Interview'
+    });
+
+  expect(foreignApplicationResponse.status).toBe(201);
+
+  foreignApplicationId = foreignApplicationResponse.body.id;
+  createdApplicationIds.push(foreignApplicationId);
+});
 
 
 describe('POST /api/interviews', () => {
@@ -37,13 +124,14 @@ describe('POST /api/interviews', () => {
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0',
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
       interview_type: 'Technical Interview'
     });
   
+    expect(response.status).toBe(201);
 
     const savedInterview = await pool.query(
       'SELECT * FROM interviews WHERE id = $1',
@@ -52,17 +140,16 @@ describe('POST /api/interviews', () => {
 
     expect(savedInterview.rows).toHaveLength(1);
     expect(savedInterview.rows[0].application_id).toBe(
-      '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
+      ownedInterviewApplicationId
     );
     expect(savedInterview.rows[0].status).toBe('Scheduled'); 
 
-    expect(response.status).toBe(201);
     createdInterviewIds.push(response.body.data.id);
 
     expect(response.body.message).toBe('Interview created successfully');
 
     expect(response.body.data.application_id).toBe(
-      '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
+      ownedInterviewApplicationId
     );
 
     expect(response.body.data.status).toBe('Scheduled');
@@ -83,7 +170,7 @@ describe('POST /api/interviews', () => {
       .post('/api/interviews')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        application_id: '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0',
+        application_id: ownedInterviewApplicationId,
         interview_time: '10:00',
         timezone: 'Africa/Lagos',
         interview_type: 'Technical Interview'
@@ -97,7 +184,7 @@ describe('POST /api/interviews', () => {
       .post('/api/interviews')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        application_id: '18b69e10-0155-43d0-b171-d8f31fb50eb5',
+        application_id: ownedAppliedApplicationId,
         interview_date: '2026-12-01',
         interview_time: '10:00',
         timezone: 'Africa/Lagos',
@@ -113,7 +200,7 @@ describe('POST /api/interviews', () => {
       .post('/api/interviews')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        application_id: '39798afa-846d-4379-a134-a260a7898659',
+        application_id: foreignApplicationId,
         interview_date: '2026-12-01',
         interview_time: '10:00',
         timezone: 'Africa/Lagos',
@@ -161,7 +248,7 @@ describe('POST /api/interviews', () => {
       .post('/api/interviews')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        application_id: '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0',
+        application_id: ownedInterviewApplicationId,
         interview_date: '2026-02-30',
         interview_time: '10:00',
         timezone: 'Africa/Lagos',
@@ -177,7 +264,7 @@ describe('POST /api/interviews', () => {
       .post('/api/interviews')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        application_id: '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0',
+        application_id: ownedInterviewApplicationId,
         interview_date: '2026-12-10',
         interview_time: '25:90',
         timezone: 'Africa/Lagos',
@@ -193,7 +280,7 @@ describe('POST /api/interviews', () => {
       .post('/api/interviews')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        application_id: '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0',
+        application_id: ownedInterviewApplicationId,
         interview_date: '2026-12-10',
         interview_time: '20:10',
         timezone: 'Invalid/Timezone',
@@ -209,7 +296,7 @@ describe('POST /api/interviews', () => {
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0',
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-10',
       interview_time: '20:10',
       timezone: 'Africa/Lagos',
@@ -231,14 +318,14 @@ describe('GET /api/interviews', () => {
       `UPDATE applications
       SET status = 'Interview'
       WHERE id = $1`,
-      ['75d3fa53-1523-41b4-854e-4315c9cb4033']
+      [foreignApplicationId]
     );
 
     const response = await request(app)
       .post('/api/interviews')
       .set('Authorization', `Bearer ${otherToken}`)
       .send({
-        application_id: '75d3fa53-1523-41b4-854e-4315c9cb4033',
+        application_id: foreignApplicationId,
         interview_date: '2026-12-15',
         interview_time: '11:00',
         timezone: 'Africa/Lagos',
@@ -319,14 +406,12 @@ describe('GET /api/interviews', () => {
 describe('GET /api/interviews/:id', () => {
 
   test('should return a specific interview belonging to the authenticated user', async () => {
-    
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -344,19 +429,19 @@ describe('GET /api/interviews/:id', () => {
 
    expect(result.status).toBe(200); 
    expect(result.body.data.id).toBe(interviewId);
-   expect(result.body.data.application_id).toBe(applicationId);
+   expect(result.body.data.application_id).toBe(ownedInterviewApplicationId);
 
 
   });
 
   test('should reject another user accessing interview belonging to another user', async () => {
-    const applicationId = '75d3fa53-1523-41b4-854e-4315c9cb4033'
+
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${otherToken}`)
     .send({
-      application_id: applicationId,
+      application_id: foreignApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -411,13 +496,11 @@ describe('GET /api/interviews/:id', () => {
 describe('PATCH /api/interviews/:id', () => {
   test('should update only the interview date and other fields remain unchanged', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
-
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -447,13 +530,12 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should update interview_date, interview_time, and interview_type but timezone remains unchanged', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -483,13 +565,12 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should update optional fields with null', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -528,13 +609,11 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should reject an empty patch request', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
-
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -560,13 +639,11 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should reject an updating the status field as it is a protected field', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
-
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -600,13 +677,11 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should reject user from updating another user application', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
-
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -642,13 +717,11 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should reject updates for completed interviews', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
-
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -687,13 +760,12 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should reject updates for cancelled interviews', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -733,13 +805,13 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should reject updates for rescheduled interviews', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
+    
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-09',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -805,13 +877,11 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should reject updates to application_id', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
-
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -837,18 +907,16 @@ describe('PATCH /api/interviews/:id', () => {
     );
 
     expect(result.status).toBe(400);
-    expect(check.rows[0].application_id).toBe(applicationId);
+    expect(check.rows[0].application_id).toBe(ownedInterviewApplicationId);
   })
 
   test('should reject updates to status', async () => {
-
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -879,13 +947,13 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should reject updates to id', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
+    
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -916,13 +984,11 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should reject updates to created_at', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
-
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -955,13 +1021,13 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should reject invalid interview date', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
+   
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -992,13 +1058,13 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should reject invalid interview time', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
+    
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -1029,13 +1095,13 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should reject invalid timezone', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
+    
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -1066,13 +1132,13 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should reject whitespace-only interview type', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
+    
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -1103,13 +1169,13 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should reject empty string', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
+  
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -1140,13 +1206,12 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should update location with null', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -1178,13 +1243,13 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should update meeting_link with null', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
+    
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -1217,13 +1282,13 @@ describe('PATCH /api/interviews/:id', () => {
 
   test('should update notes with null', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
+   
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -1262,13 +1327,13 @@ describe('POST /api/interviews/:id/reschedule', () => {
 
   test('should reschedule an interview and preserve the original record', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
+
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -1334,13 +1399,13 @@ describe('POST /api/interviews/:id/reschedule', () => {
 describe('DELETE /api/interviews/:id', () => {
   test('should accept authenticated owner deletes a Scheduled interview', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
+
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -1371,13 +1436,13 @@ describe('DELETE /api/interviews/:id', () => {
   })
 
   test('should reject a user from deleting another user interview', async () => {
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
+    
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -1415,7 +1480,7 @@ describe('DELETE /api/interviews/:id', () => {
         .post('/api/interviews')
         .set('Authorization', `Bearer ${token}`)
         .send({
-          application_id: '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0',
+          application_id: ownedInterviewApplicationId,
           interview_date: '2026-12-01',
           interview_time: '10:00',
           timezone: 'Africa/Lagos',
@@ -1477,13 +1542,12 @@ describe('DELETE /api/interviews/:id', () => {
 
   test('should delete only the selected interview without affecting its application or sibling interviews', async () => {
 
-    const applicationId = '5e731112-e2ee-4bbd-8be4-8ed6dc1d09e0'
 
     const response1 = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -1502,7 +1566,7 @@ describe('DELETE /api/interviews/:id', () => {
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      application_id: applicationId,
+      application_id: ownedInterviewApplicationId,
       interview_date: '2026-12-01',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
@@ -1540,7 +1604,7 @@ describe('DELETE /api/interviews/:id', () => {
       `SELECT *
       FROM applications
       WHERE id = $1`,
-      [applicationId]
+      [ownedInterviewApplicationId]
     )
 
     expect(check.rows).toHaveLength(0);
@@ -1555,19 +1619,19 @@ describe('DELETE /api/interviews/:id', () => {
 
 afterAll(async () => {
 
-  if (createdInterviewIds.length > 0) {
-    await pool.query(
-    'DELETE FROM interviews WHERE id = ANY($1::uuid[])',
-    [[...new Set(createdInterviewIds)]]
-  );
-  }
-
+ if (createdApplicationIds.length > 0) {
   await pool.query(
-  `UPDATE applications
-   SET status = 'Applied'
-   WHERE id = $1`,
-  ['75d3fa53-1523-41b4-854e-4315c9cb4033']
-);
+    'DELETE FROM applications WHERE id = ANY($1::uuid[])',
+    [createdApplicationIds]
+  );
+}
 
-  await pool.end();
+if (createdCompanyIds.length > 0) {
+  await pool.query(
+    'DELETE FROM companies WHERE id = ANY($1::uuid[])',
+    [createdCompanyIds]
+  );
+}
+
+await pool.end();
 });

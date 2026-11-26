@@ -215,7 +215,6 @@ describe('GET /api/applications', () => {
     const applicationId = applicationResponse.body.id;
     createdApplicationIds.push(applicationId);
 
-    expect(createResponse.status).toBe(201);
     expect(applicationResponse.status).toBe(201);
 
     const response = await request(app)
