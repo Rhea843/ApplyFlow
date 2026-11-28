@@ -1,1 +1,3 @@
 .git-history-backup/
+# Test coverage reports
+coverage/
