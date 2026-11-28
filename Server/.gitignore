@@ -6,3 +6,5 @@ node_modules/
 .DS_Store
 # Local backup of old Git history
 .git-history-backup/
+# Test coverage reports
+coverage/
