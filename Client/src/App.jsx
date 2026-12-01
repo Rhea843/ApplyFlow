@@ -1,0 +1,63 @@
+import { useState } from "react";
+import { Navigate, Route, Routes, useNavigate} from "react-router-dom";
+import Login from "./components/pages/LoginPage";
+import Register from "./components/pages/Register";
+import { login } from "./services/auth";
+
+const App = () => {
+
+  const navigate = useNavigate();
+  const [error, setError] = useState(null);
+  const [auth, setAuth] = useState({
+    token: null,
+    user: null,
+  });
+
+  const handleLogin = async (credentials) => {
+
+    setError(null);
+
+    try{
+     
+      const data = await login(credentials);
+
+      setAuth({
+        token: data.token,
+        user: data.user,
+      });
+
+      navigate("/dashboard");
+
+    }catch(error){
+      setError(error.message);
+    }
+    
+  };
+
+
+  return (
+    <Routes>
+      <Route path="/login" element={<Login onLogin={handleLogin} error={error} />} />
+      <Route path="/register" element={<Register />} />
+
+      <Route
+        path="/dashboard"
+        element={
+          auth.token ? (
+            <div>
+              <h1>Dashboard</h1>
+              <p>Welcome, {auth.user.name}</p>
+            </div>
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+
+      <Route path="/" element={<Navigate to="/login" replace />} />
+     <Route path="*" element={<h1>Page not found</h1>} />
+    </Routes>
+  )
+}
+
+export default App
