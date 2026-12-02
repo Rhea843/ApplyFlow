@@ -8,6 +8,7 @@ const App = () => {
 
   const navigate = useNavigate();
   const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
   const [auth, setAuth] = useState({
     token: null,
     user: null,
@@ -17,6 +18,7 @@ const App = () => {
 
     setError(null);
 
+    setLoading(true);
     try{
      
       const data = await login(credentials);
@@ -30,6 +32,8 @@ const App = () => {
 
     }catch(error){
       setError(error.message);
+    } finally {
+      setLoading(false);
     }
     
   };
@@ -37,7 +41,7 @@ const App = () => {
 
   return (
     <Routes>
-      <Route path="/login" element={<Login onLogin={handleLogin} error={error} />} />
+      <Route path="/login" element={<Login onLogin={handleLogin} error={error} loading={loading} />} />
       <Route path="/register" element={<Register />} />
 
       <Route

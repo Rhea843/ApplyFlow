@@ -196,6 +196,83 @@ describe('failed login', () => {
 
 })
 
+describe('loading state', () => {
+  it('shows a loading state while login is pending', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>
+    );
+
+    let resolveLogin;
+
+    const pendingLogin = new Promise((resolve) => {
+      resolveLogin = resolve;
+    });
+
+    login.mockReturnValue(pendingLogin);
+
+     await user.type(
+      screen.getByLabelText(/^email$/i),
+      'victoria@example.com'
+    );
+
+    await user.type(
+      screen.getByLabelText(/^password$/i),
+      'password123'
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /sign in/i })
+    );
+
+    expect(login).toHaveBeenCalledWith({email: 'victoria@example.com', password: 'password123'});
+
+    expect(screen.getByRole('button', { name: /signing in/i })).toHaveTextContent('Signing in...');
+
+    expect(screen.getByRole('button', { name: /signing in/i })).toBeDisabled();
+
+    resolveLogin({ token: 'token', user: { name: 'Victoria' } });
+
+    expect(await screen.findByRole('heading', { name: /dashboard/i }))
+    .toBeInTheDocument();
+  })
+
+  it('resets the loading state after login fails', async () => {
+    const user = userEvent.setup();
+    const errorMessage = 'Invalid email or password';
+
+    login.mockRejectedValue(new Error(errorMessage));
+
+    // Render App inside MemoryRouter
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>
+    );
+
+     await user.type(
+      screen.getByLabelText(/^email$/i),
+      'victoria@example.com'
+    );
+
+    await user.type(
+      screen.getByLabelText(/^password$/i),
+      'wrongPassword'
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /sign in/i })
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(errorMessage);
+    expect(screen.getByRole('button', { name: /sign in/i }))
+    expect(screen.getByRole('button', { name: /sign in/i })).toBeEnabled();
+  });
+})
+
       
 
    

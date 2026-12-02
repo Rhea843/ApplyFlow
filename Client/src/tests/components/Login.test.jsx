@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import Login from '../../components/pages/LoginPage.jsx'
+import App from '../../App.jsx';
 
 describe('Login', () => {
   it('renders the login page for an unauthenticated user', () => {
