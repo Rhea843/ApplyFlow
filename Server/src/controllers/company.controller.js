@@ -11,8 +11,8 @@ export const createCompany = async (req, res) => {
     }
 
     const result = await pool.query(
-      'INSERT INTO companies (name, website, location, userid) VALUES ($1, $2, $3, $4) RETURNING *',
-      [validatedData.data.name, validatedData.data.website, validatedData.data.location, userId]
+      'INSERT INTO companies (name, website, location, userid, industry) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+      [validatedData.data.name, validatedData.data.website, validatedData.data.location, userId, validatedData.data.industry]
     );
     
     res.status(201).json({ message: 'Company created successfully', data: result.rows[0] });
@@ -82,8 +82,8 @@ export const updateCompany = async (req, res) => {
     }
 
     const result = await pool.query(
-      `UPDATE companies SET name = COALESCE($1, name), website = COALESCE($2, website), location = COALESCE($3, location) WHERE id = $4 AND userid = $5 RETURNING *`,
-      [validatedData.data.name, validatedData.data.website, validatedData.data.location, companyId, userId]
+      `UPDATE companies SET name = COALESCE($1, name), website = COALESCE($2, website), location = COALESCE($3, location), industry = COALESCE($4, industry) WHERE id = $5 AND userid = $6 RETURNING *`,
+      [validatedData.data.name, validatedData.data.website, validatedData.data.location, validatedData.data.industry, companyId, userId]
     );
 
     if (result.rows.length === 0) {

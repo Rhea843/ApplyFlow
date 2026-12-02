@@ -21,10 +21,31 @@ describe('GET /api/companies', () => {
   });
   
   test('should allow requests with a valid authentication token', async () => {
+
+    const createResponse = await request(app)
+      .post('/api/companies')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: `Lookup Company ${Date.now()}`,
+        website: 'https://lookupcompany.com',
+        location: 'Lagos',
+        industry: 'Technology'
+      });
+
+    const companyId = createResponse.body.data.id;
+    createdCompanyIds.push(companyId);
+
     const response = await request(app).get('/api/companies')
     .set({'Authorization': `Bearer ${token}`});
 
+    const company = response.body.data.find(
+      (company) => company.id === companyId
+    );
+    expect(createResponse.status).toBe(201);
+
     expect(response.status).toBe(200);
+    expect(company).toBeDefined();
+    expect(company.industry).toBe('Technology');
   });
 
   test('should reject an expired authentication token', async () => {
@@ -57,7 +78,8 @@ describe('GET /api/companies', () => {
       .send({
         name: `Lookup Company ${Date.now()}`,
         website: 'https://lookupcompany.com',
-        location: 'Lagos'
+        location: 'Lagos',
+        industry: 'Technology'
       });
 
     const companyId = createResponse.body.data.id;
@@ -70,6 +92,7 @@ describe('GET /api/companies', () => {
     expect(response.status).toBe(200);
     expect(response.body.data.id).toBe(companyId);
     expect(response.body.data.name).toContain('Lookup Company');
+    expect(response.body.data.industry).toBe('Technology');
   });
 
   test('should prevent users from retrieving another user\'s company', async () => {
@@ -87,7 +110,8 @@ describe('GET /api/companies', () => {
     .send({
       name: `Private Company ${Date.now()}`,
       website: 'https://privatecompany.com',
-      location: 'Lagos'
+      location: 'Lagos',
+      industry: 'Technology'
     });
 
     expect(createResponse.status).toBe(201);
@@ -112,7 +136,8 @@ describe('POST /api/companies', () => {
     const companyData = {
       name: `Test Company ${Date.now()}`,
       website: 'https://testcompany.com',
-      location: 'Lagos'
+      location: 'Lagos',
+      industry: 'Technology'
     };
 
     const response = await request(app)
@@ -127,6 +152,7 @@ describe('POST /api/companies', () => {
     expect(response.body.data.website).toBe(companyData.website);
     expect(response.body.data.location).toBe(companyData.location);
     expect(response.body.data.userid).toBe(userId);
+    expect(response.body.data.industry).toBe(companyData.industry);
   });
 
   test('should reject company creation with invalid data', async () => {
@@ -150,7 +176,8 @@ describe('POST /api/companies', () => {
     const companyData = {
       name: `Duplicate Company ${Date.now()}`,
       website: 'https://duplicate.com',
-      location: 'Lagos'
+      location: 'Lagos',
+      industry: 'Technology'
     };
 
     const firstResponse = await request(app)
@@ -172,6 +199,39 @@ describe('POST /api/companies', () => {
       'You already have a company with this name'
     );
  });
+
+  test('should reject company creation without an industry', async () => {
+    const companyData = {
+      name: `Test Company ${Date.now()}`,
+      website: 'https://testcompany.com',
+      location: 'Lagos'
+    };
+
+    const response = await request(app)
+      .post('/api/companies')
+      .set('Authorization', `Bearer ${token}`)
+      .send(companyData);
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe('Invalid company data');
+  });
+
+  test('should reject company creation with an invalid industry', async () => {
+    const companyData = {
+      name: `Test Company ${Date.now()}`,
+      website: 'https://testcompany.com',
+      location: 'Lagos',
+      industry: 'Space Exploration'
+    };
+
+    const response = await request(app)
+      .post('/api/companies')
+      .set('Authorization', `Bearer ${token}`)
+      .send(companyData);
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe('Invalid company data');
+  });
 });
 
 describe('PATCH /api/companies/:id', () => {
@@ -184,7 +244,8 @@ describe('PATCH /api/companies/:id', () => {
       .send({
       name: `Update Company ${Date.now()}`,
       website: 'https://updatecompany.com',
-      location: 'Lagos'
+      location: 'Lagos',
+      industry: 'Technology'
     });
 
     expect(createResponse.status).toBe(201);
@@ -214,7 +275,8 @@ describe('PATCH /api/companies/:id', () => {
     const updateData = {
       name: `Update Company ${Date.now()}`,
       website: 'https://updatecompany.com',
-      location: 'Lagos'
+      location: 'Lagos',
+      industry: 'Technology'
     }
 
     const createResponse = await request(app)
@@ -251,7 +313,8 @@ describe('PATCH /api/companies/:id', () => {
       .send({
         name: `Update Company ${Date.now()}`,
         website: 'https://updatecompany.com',
-        location: 'Lagos'
+        location: 'Lagos',
+        industry: 'Technology'
       });
 
     expect(createResponse.status).toBe(201);
@@ -299,7 +362,8 @@ describe('PATCH /api/companies/:id', () => {
       .send({
         name: `Private Company ${Date.now()}`,
         website: 'https://privatecompany.com',
-        location: 'Lagos'
+        location: 'Lagos',
+        industry: 'Technology'
       });
 
     expect(createResponse.status).toBe(201);
@@ -312,7 +376,8 @@ describe('PATCH /api/companies/:id', () => {
       .send({
         name: 'Unauthorized Update',
         website: 'https://unauthorized.com',
-        location: 'Lagos'
+        location: 'Lagos',
+        industry: 'Technology'
       });
 
     expect(updateResponse.status).toBe(404);
@@ -323,7 +388,8 @@ describe('PATCH /api/companies/:id', () => {
     const companyData1 = {
       name: `Tech Solutions ${Date.now()}`,
       website: 'https://techsolutions.com',
-      location: 'Lagos'
+      location: 'Lagos',
+      industry: 'Technology'
     };
 
     const createResponse1 = await request(app)
@@ -338,7 +404,8 @@ describe('PATCH /api/companies/:id', () => {
     const companyData2 = {
       name: `Code Labs ${Date.now()}`,
       website: 'https://codelabs.com',
-      location: 'Abuja'
+      location: 'Abuja',
+      industry: 'Technology'
     };
 
     const createResponse2 = await request(app)
@@ -368,7 +435,8 @@ describe('PATCH /api/companies/:id', () => {
       .send({
         name: `Update Company ${Date.now()}`,
         website: 'https://updatecompany.com',
-        location: 'Lagos'
+        location: 'Lagos',
+        industry: 'Technology'
       });
 
     expect(createResponse.status).toBe(201);
@@ -384,6 +452,104 @@ describe('PATCH /api/companies/:id', () => {
     expect(updateResponse.body.message).toBe('Invalid company data');
     expect(updateResponse.body.errors).toBeDefined();
   });
+
+  test('should update a company industry to a valid industry', async () => {
+    const createResponse = await request(app)
+      .post('/api/companies')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: `Industry Company ${Date.now()}`,
+        website: 'https://industrycompany.com',
+        location: 'Lagos',
+        industry: 'Technology'
+      });
+
+    expect(createResponse.status).toBe(201);
+    const companyId = createResponse.body.data.id;
+    createdCompanyIds.push(companyId);
+
+    const updatedData = {
+      industry: 'Finance & Banking'
+    };
+
+    const updateResponse = await request(app)
+      .patch(`/api/companies/${companyId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(updatedData);
+
+    expect(updateResponse.status).toBe(200);
+    expect(updateResponse.body.data.industry).toBe(updatedData.industry);
+
+  });
+
+  test('should update a company without changing the industry', async () => {
+    const createResponse = await request(app)
+      .post('/api/companies')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: `Acme Industry ${Date.now()}`,
+        website: 'https://acmeindustry.com',
+        location: 'Lagos',
+        industry: 'Technology'
+      });
+
+    expect(createResponse.status).toBe(201);
+    const companyId = createResponse.body.data.id;
+    createdCompanyIds.push(companyId);
+
+    const updatedData = {
+      name: `Acme Limited ${Date.now()}`,
+      website: 'https://updatedacmeindustry.com',
+      location: 'Abuja'
+    };
+
+    const updateResponse = await request(app)
+      .patch(`/api/companies/${companyId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(updatedData);
+
+    expect(updateResponse.status).toBe(200);
+    expect(updateResponse.body.data.name).toBe(updatedData.name);
+    expect(updateResponse.body.data.website).toBe(updatedData.website);
+    expect(updateResponse.body.data.location).toBe(updatedData.location);
+    expect(updateResponse.body.data.industry).toBe('Technology');
+  });
+
+  test('should reject company update with an invalid industry', async () => {
+    const createResponse = await request(app)
+      .post('/api/companies')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: `Acme Limited ${Date.now()}`,
+        website: 'https://acmelimited.com',
+        location: 'Lagos',
+        industry: 'Technology'
+      });
+    expect(createResponse.status).toBe(201);
+    const companyId = createResponse.body.data.id;
+    createdCompanyIds.push(companyId);
+
+    const updatedData = {
+      industry: 'Space Exploration'
+    };
+
+    const updateResponse = await request(app)
+      .patch(`/api/companies/${companyId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(updatedData);
+
+    expect(updateResponse.status).toBe(400);
+
+    const getResponse = await request(app)
+  .get(`/api/companies/${companyId}`)
+  .set('Authorization', `Bearer ${token}`);
+
+  expect(getResponse.status).toBe(200);
+  expect(getResponse.body.data.industry).toBe('Technology');
+
+  });
+
+
 });
 
 describe('DELETE /api/companies/:id', () => {
@@ -394,7 +560,8 @@ describe('DELETE /api/companies/:id', () => {
       .send({
         name: `Delete Company ${Date.now()}`,
         website: 'https://deletecompany.com',
-        location: 'Lagos'
+        location: 'Lagos',
+        industry: 'Technology'
       });
 
     expect(createResponse.status).toBe(201);
@@ -423,7 +590,8 @@ describe('DELETE /api/companies/:id', () => {
       .send({
         name: `Delete Company ${Date.now()}`,
         website: 'https://deletecompany.com',
-        location: 'Lagos'
+        location: 'Lagos',
+        industry: 'Technology'
       });
 
     expect(createResponse.status).toBe(201);
@@ -449,7 +617,8 @@ describe('DELETE /api/companies/:id', () => {
       .send({
         name: `Private Company ${Date.now()}`,
         website: 'https://privatecompany.com',
-        location: 'Lagos'
+        location: 'Lagos',
+        industry: 'Technology'
       });
 
     expect(createResponse.status).toBe(201);
@@ -479,7 +648,8 @@ describe('DELETE /api/companies/:id', () => {
       .send({
         name: `Company With Application ${Date.now()}`,
         website: 'https://companywithapplication.com',
-        location: 'Lagos'
+        location: 'Lagos',
+        industry: 'Technology'  
       });
 
     expect(createCompanyResponse.status).toBe(201);
