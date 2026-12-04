@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import Register from '../../components/pages/Register.jsx';
+import userEvent from '@testing-library/user-event';
+import { vi } from 'vitest';
 
 describe('RegisterPage', () => {
   it('shows name, email and password fields and a submit button', () => {
@@ -20,5 +22,69 @@ describe('RegisterPage', () => {
      expect(
       screen.getByRole('link', { name: /Have an account/i })
     ).toBeInTheDocument();
-  })
+  });
+ 
+  it('allows users to enter their registration details', async () => {
+    const user = userEvent.setup();
+    const onRegister = vi.fn();
+
+    render(
+      <MemoryRouter>
+        <Register onRegister={onRegister} />
+      </MemoryRouter>
+    );
+    
+    await user.type(
+      screen.getByLabelText(/^email$/i),
+      'test@example.com'
+    );
+
+    await user.type(
+      screen.getByLabelText(/^name$/i),
+      'John Doe'
+    );
+
+    await user.type(
+      screen.getByLabelText(/^password$/i),
+      'password123'
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /create account/i })
+    );
+
+
+    expect(onRegister).toHaveBeenCalledWith({
+      name: 'John Doe',
+      email: 'test@example.com',
+      password: 'password123'
+    });
+  });
+
+  it('displays an error message when registration fails', async () => {
+    const error = 'Email already exists';
+
+    render(
+      <MemoryRouter>
+        <Register error={error} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(error);
+  });
+
+  it('disables the submit button while registration is loading', async () => {
+
+    render(
+      <MemoryRouter>
+        <Register loading={true} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('button', { name: /creating account/i })).toHaveTextContent('Creating account...');
+
+    expect(screen.getByRole('button', { name: /creating account/i })).toBeDisabled();
+
+  });
+
 })

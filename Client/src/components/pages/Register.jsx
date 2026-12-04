@@ -1,28 +1,93 @@
-import React from 'react'
+import { useState }  from 'react'
 import { Link } from 'react-router-dom';
 
-const Register = () => {
+
+const Register = ({onRegister, error, loading}) => {
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    
+
+    onRegister({
+      email,
+      password,
+      name
+    });
+  };
+
+
+
+
   return (
-    <div>
-      <h1>Create an account</h1>
+    <div className="bg-[url('/images/login-bg.jpg')] min-h-screen bg-cover bg-center flex flex-col justify-center items-center">
 
-     <form>
+      <div className="bg-[#FAFAFA] rounded-lg shadow-lg w-full max-w-md sm:max-w-sm md:max-w-xl">
 
-        <label htmlFor='name'>Name</label>
-        <input type="text" id="name" placeholder='Enter your name' />
+        <p className="text-md font-bold text-[#354F52] heading text-left p-4">ApplyFlow</p>
 
-        <label htmlFor='email'>Email</label>
-        <input type="email" id="email" placeholder='Enter your email' />
+        <h1 className="text-3xl font-bold text-[#354F52] heading text-center mb-4">Create an Account</h1>
 
-        <label htmlFor='password'>Password</label>
-        <input type="password" id="password" placeholder='create your password' />
+        <div className='p-6'>
 
-        <button type="submit">Create account</button>
-     </form>
+          <form onSubmit={handleSubmit} className='flex flex-col'>
 
-      <Link to='/login'>have an account? Sign In</Link>
+
+            <label htmlFor='name' className="block text-sm font-medium text-[#2e2e2e] mb-1">Name</label>
+            <input
+            type="text" 
+            id="name" 
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder='Enter your name' 
+            required
+            className='mb-4 border border-gray-500 rounded-lg p-3'
+            />
+              
+            <label htmlFor='email' className="block text-sm font-medium text-[#2e2e2e] mb-1">Email</label>
+            <input
+            type="email" 
+            id="email" 
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder='Enter your email' 
+            required
+            className='mb-4 border border-gray-500 rounded-lg p-3'
+            />
+
+            <label htmlFor='password' className="block text-sm font-medium text-[#2e2e2e] mb-1">Password</label>
+            <input
+            type="password"
+            id="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder='create your password'
+            required
+            className='mb-4 border border-gray-500 rounded-lg p-3'
+            />
+
+            {error && <p role="alert" className='text-red-500 text-sm'>{error}</p>}
+
+            <button type="submit" disabled={loading} className='bg-[#354F52] text-white text-lg text-semibold py-2 px-4 rounded-lg hover:bg-[#52796F] transition-colors duration-300'>
+              {loading ? 'Creating account...' : 'Create Account'}
+            </button>
+          </form>
+
+          <Link to='/login' className="text-sm text-[#2e2e2e]">
+            Already have an account? <span className="font-semibold text-[#354F52] hover:underline">Log in</span>
+          </Link>
+        </div> 
+
+       
+
+      </div>
+      
 
     </div>
+    
   )
 }
 

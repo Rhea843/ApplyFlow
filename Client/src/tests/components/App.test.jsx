@@ -1,12 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { vi } from 'vitest';
-import { login } from '../../services/auth.js';
+import { expect, it, vi } from 'vitest';
+import { login, register } from '../../services/auth.js';
 import userEvent from '@testing-library/user-event';
 import App from '../../App.jsx';
 
 vi.mock('../../services/auth.js', () => ({
   login: vi.fn(),
+  register: vi.fn(),
 }));
 
 function LocationDisplay() {
@@ -68,6 +69,7 @@ describe('App routing', () => {
     render(
       <MemoryRouter initialEntries={['/register']}>
         <App />
+        <LocationDisplay />
       </MemoryRouter>
     );
 
@@ -79,8 +81,11 @@ describe('App routing', () => {
     await user.click(screen.getByRole('link', { name: /Have an account/i }))
 
     // Assert that the registration heading appears
-    expect(screen.getByRole('heading', { name: /Welcome back/i })).toBeInTheDocument()
+    expect( await screen.findByRole('heading', { name: /Welcome back/i })).toBeInTheDocument()
+    expect(screen.getByTestId('current-location')).toHaveTextContent('/login');
   });
+
+  
 });
 
 describe('Default route', () => {
@@ -272,6 +277,158 @@ describe('loading state', () => {
     expect(screen.getByRole('button', { name: /sign in/i })).toBeEnabled();
   });
 })
+
+describe('successful registration', async () => {
+  it('redirects to the login page  after successful registration', async () => {
+   const user = userEvent.setup();
+
+    register.mockResolvedValue({
+      message: 'Registration successful',
+      user: {
+        id: 'user-id',
+        name: 'Victoria',
+        email: 'victoria@example.com',
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/register']}>
+        <App />
+        <LocationDisplay />
+      </MemoryRouter>
+    );
+
+    await user.type(
+      screen.getByLabelText(/^name$/i),
+      'Victoria'
+    );
+
+    await user.type(
+      screen.getByLabelText(/^email$/i),
+      'victoria@example.com'
+    );
+
+    await user.type(
+      screen.getByLabelText(/^password$/i),
+      'password123'
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /create account/i })
+    );
+
+    expect(register).toHaveBeenCalledWith({
+      name: 'Victoria',
+      email: 'victoria@example.com',
+      password: 'password123',
+    });
+
+    expect(await screen.findByRole('heading', { name: /Welcome back/i })).toBeInTheDocument();
+
+    expect(screen.getByTestId('current-location')).toHaveTextContent('/login');
+  });
+
+});
+
+describe('failed registration', () => {
+
+  it('displays an error message for failed registration', async () => {
+    const user = userEvent.setup();
+    const errorMessage = 'Email already exists';
+
+    register.mockRejectedValue(new Error(errorMessage));
+
+    render(
+      <MemoryRouter initialEntries={['/register']}>
+        <App />
+         <LocationDisplay />
+      </MemoryRouter>
+    );
+
+    await user.type(
+      screen.getByLabelText(/^name$/i),
+      'Victoria'
+    );
+
+    await user.type(
+      screen.getByLabelText(/^email$/i),
+      'victoria@example.com'
+    );
+
+    await user.type(
+      screen.getByLabelText(/^password$/i),
+      'wrongpassword'
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /create account/i })
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(errorMessage);
+    expect(screen.getByTestId('current-location')).toHaveTextContent('/register');
+  });
+});
+
+describe('loading state', () => {
+  it('shows a loading state while registration is pending', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter initialEntries={['/register']}>
+        <App />
+        <LocationDisplay />
+      </MemoryRouter>
+    );
+
+    let resolveRegister;
+
+    const pendingRegister = new Promise((resolve) => {
+      resolveRegister = resolve;
+    });
+
+    register.mockReturnValue(pendingRegister);
+
+    await user.type(
+      screen.getByLabelText(/^name$/i),
+      'Victoria'
+    );
+
+    await user.type(
+      screen.getByLabelText(/^email$/i),
+      'victoria@example.com'
+    );
+
+    await user.type(
+      screen.getByLabelText(/^password$/i),
+      'password123'
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /create account/i })
+    );
+
+    expect(register).toHaveBeenCalledWith({name: 'Victoria', email: 'victoria@example.com', password: 'password123'});
+
+    expect(screen.getByRole('button', { name: /creating account/i })).toHaveTextContent('Creating account...');
+
+    resolveRegister({
+      message: 'Registration successful',
+      user: {
+        id: 'user-id',
+        name: 'Victoria',
+        email: 'victoria@example.com',
+      },
+    });
+
+    expect(screen.getByRole('button', { name: /creating account/i })).toBeDisabled();
+
+    expect(await screen.findByRole('heading', { name: /welcome back/i }))
+    .toBeInTheDocument();
+
+    expect(screen.getByTestId('current-location')).toHaveTextContent('/login');
+  })
+});
+      
 
       
 

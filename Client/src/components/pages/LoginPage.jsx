@@ -60,7 +60,7 @@ const Login = ({onLogin, error, loading}) => {
           </form>
 
           <Link to='/register' className="text-sm text-[#2e2e2e]">
-            Don't have an account? <span className="font-semibold text-[#0088FF] hover:underline">Register</span>
+            Don't have an account? <span className="font-semibold text-[#354F52] hover:underline">Register</span>
           </Link>
         </div> 
 

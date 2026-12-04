@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Navigate, Route, Routes, useNavigate} from "react-router-dom";
 import Login from "./components/pages/LoginPage";
 import Register from "./components/pages/Register";
-import { login } from "./services/auth";
+import { login, register } from "./services/auth";
 
 const App = () => {
 
@@ -38,11 +38,30 @@ const App = () => {
     
   };
 
+  const handleRegister = async (credentials) => {
+
+    setError(null);
+
+    setLoading(true);
+    try{
+
+      await register(credentials);
+
+      navigate("/login");
+
+    }catch(error){
+      setError(error.message);
+    } finally {
+      setLoading(false);
+    }
+    
+  };
+
 
   return (
     <Routes>
       <Route path="/login" element={<Login onLogin={handleLogin} error={error} loading={loading} />} />
-      <Route path="/register" element={<Register />} />
+      <Route path="/register" element={<Register onRegister={handleRegister} error={error} loading={loading} />} />
 
       <Route
         path="/dashboard"
