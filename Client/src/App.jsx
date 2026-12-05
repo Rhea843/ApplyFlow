@@ -3,6 +3,9 @@ import { Navigate, Route, Routes, useNavigate} from "react-router-dom";
 import Login from "./components/pages/LoginPage";
 import Register from "./components/pages/Register";
 import { login, register } from "./services/auth";
+import { ProtectedRoute } from "./components/protectedRoute";
+import Dashboard from './components/pages/Dashboard';
+
 
 const App = () => {
 
@@ -59,23 +62,19 @@ const App = () => {
 
 
   return (
+    
     <Routes>
       <Route path="/login" element={<Login onLogin={handleLogin} error={error} loading={loading} />} />
       <Route path="/register" element={<Register onRegister={handleRegister} error={error} loading={loading} />} />
 
       <Route
-        path="/dashboard"
-        element={
-          auth.token ? (
-            <div>
-              <h1>Dashboard</h1>
-              <p>Welcome, {auth.user.name}</p>
-            </div>
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
+        element={<ProtectedRoute token={auth.token} />}
+      >
+        <Route
+          path="/dashboard"
+          element={<Dashboard />} 
+        />
+      </Route>
 
       <Route path="/" element={<Navigate to="/login" replace />} />
      <Route path="*" element={<h1>Page not found</h1>} />
