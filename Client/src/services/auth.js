@@ -20,7 +20,7 @@ export const login = async (credentials) => {
 export const register = async (credentials) => {
   const response = await fetch('/api/auth/register', {
     method: 'POST',
-    headers: {
+        headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(credentials),

@@ -1,74 +1,20 @@
-import { useState } from "react";
-import { Navigate, Route, Routes, useNavigate} from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import Login from "./components/pages/LoginPage";
 import Register from "./components/pages/Register";
-import { login, register } from "./services/auth";
 import { ProtectedRoute } from "./components/protectedRoute";
 import Dashboard from './components/pages/Dashboard';
 
 
 const App = () => {
 
-  const navigate = useNavigate();
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [auth, setAuth] = useState({
-    token: null,
-    user: null,
-  });
-
-  const handleLogin = async (credentials) => {
-
-    setError(null);
-
-    setLoading(true);
-    try{
-     
-      const data = await login(credentials);
-
-      setAuth({
-        token: data.token,
-        user: data.user,
-      });
-
-      navigate("/dashboard");
-
-    }catch(error){
-      setError(error.message);
-    } finally {
-      setLoading(false);
-    }
-    
-  };
-
-  const handleRegister = async (credentials) => {
-
-    setError(null);
-
-    setLoading(true);
-    try{
-
-      await register(credentials);
-
-      navigate("/login");
-
-    }catch(error){
-      setError(error.message);
-    } finally {
-      setLoading(false);
-    }
-    
-  };
-
-
   return (
     
     <Routes>
-      <Route path="/login" element={<Login onLogin={handleLogin} error={error} loading={loading} />} />
-      <Route path="/register" element={<Register onRegister={handleRegister} error={error} loading={loading} />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
 
       <Route
-        element={<ProtectedRoute token={auth.token} />}
+        element={<ProtectedRoute />}
       >
         <Route
           path="/dashboard"

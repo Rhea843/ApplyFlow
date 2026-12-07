@@ -1,22 +1,35 @@
-import { useState }  from 'react'
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 
 
-const Register = ({onRegister, error, loading}) => {
+const Register = () => {
+
+  const navigate = useNavigate();
+  const { register } = useAuth();
+
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    
 
-    onRegister({
-      email,
-      password,
-      name
-    });
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    setError(null);
+    setLoading(true);
+
+    try {
+      await register({ name, email, password });
+      navigate('/login');
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
 
