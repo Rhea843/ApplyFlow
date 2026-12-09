@@ -25,8 +25,13 @@ export const AuthProvider = ({ children }) => {
     return data;
   };
 
+  const logout = () => {
+    setUser(null)
+    setToken(null)
+  }
+
   return (
-    <AuthContext.Provider value={{ user, token, login, register }}>
+    <AuthContext.Provider value={{ user, token, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

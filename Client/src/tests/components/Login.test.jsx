@@ -1,16 +1,26 @@
-import { render, screen } from '@testing-library/react'
+import { AuthProvider } from '../../context/AuthContext';
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import Login from '../../components/pages/LoginPage.jsx'
+import {login as loginService,} from '../../services/auth';
+
+vi.mock('../../services/auth', () => ({
+  login: vi.fn(),
+  register: vi.fn(),
+}));
 
 
 describe('Login', () => {
+
   it('renders the login page for an unauthenticated user', () => {
 
     render(
       <MemoryRouter>
-        <Login />
+        <AuthProvider>
+          <Login />
+        </AuthProvider>
       </MemoryRouter>
     );
 
@@ -23,46 +33,82 @@ describe('Login', () => {
     ).toBeInTheDocument();
   })
 
-  it('calls onLogin with the entered credentials', async () => {
-    const onLogin = vi.fn();
-    const user = userEvent.setup();
+  it('verify the login service has been called', async () => {
+    const loginResponse = {
+      message: 'Login successful',
+      token: 'test-token',
+      user: {
+        id: 1,
+        name: 'Victoria',
+        email: 'victoria@example.com',
+      },
+    }
+
+    loginService.mockResolvedValue(loginResponse);
+
+    const userActions = userEvent.setup();
 
     render(
       <MemoryRouter>
-        <Login onLogin={onLogin} />
+        <AuthProvider>
+          <Login />
+        </AuthProvider>
       </MemoryRouter>
     );
 
-    await user.type(
+    await userActions.type(
       screen.getByLabelText(/^email$/i),
-      'test@example.com'
+      'victoria@example.com'
     );
 
-    await user.type(
+    await userActions.type(
       screen.getByLabelText(/^password$/i),
       'password123'
     );
 
-    await user.click(
-      screen.getByRole('button', { name: /sign in/i })
+    await userActions.click(
+      screen.getByRole('button', { name: /Sign In/i })
     );
 
-    expect(onLogin).toHaveBeenCalledWith({
-      email: 'test@example.com',
-      password: 'password123'
+    expect(loginService).toHaveBeenCalledWith({
+      email: 'victoria@example.com',
+      password: 'password123',
     });
   });
 
-  it('Displays error messages for invalid email or password', () => {
-    const error = 'invalid email or password';
+  it('displays an error message when login fails', async () => {
+
+    const error = 'Invalid email or password';
+
+    loginService.mockRejectedValue(
+     new Error(error)
+    );
+
+    const userActions = userEvent.setup();
 
     render(
       <MemoryRouter>
-        <Login error={error}/>
+        <AuthProvider>
+          <Login />
+        </AuthProvider>
       </MemoryRouter>
     );
 
-    expect(screen.getByRole('alert')).toHaveTextContent(error);
+    await userActions.type(
+      screen.getByLabelText(/^email$/i),
+      'victoria@example.com'
+    );
+
+    await userActions.type(
+      screen.getByLabelText(/^password$/i),
+      'WrongPassword'
+    );
+
+    await userActions.click(
+      screen.getByRole('button', { name: /Sign In/i })
+    );
+
+    expect(await screen.getByRole('alert')).toHaveTextContent(error);
 
   })
 })

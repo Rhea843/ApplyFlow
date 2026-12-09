@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { login, register } from '../../services/auth.js';
 import userEvent from '@testing-library/user-event';
 import App from '../../App.jsx';
+import { AuthProvider } from '../../context/AuthContext';
 
 vi.mock('../../services/auth.js', () => ({
   login: vi.fn(),
@@ -18,9 +19,11 @@ function LocationDisplay() {
 
 describe('App routing', () => {
   it('renders the login page at /login', () => {
-    render(
-      <MemoryRouter initialEntries={['/login']}>
-        <App />
+   render(
+     <MemoryRouter initialEntries={['/login']}>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
       </MemoryRouter>
     );
 
@@ -34,7 +37,9 @@ describe('App routing', () => {
 
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <App />
+        <AuthProvider>
+          <App />
+        </AuthProvider>
       </MemoryRouter>
     );
 
@@ -54,7 +59,9 @@ describe('App routing', () => {
   it('renders the login page at /register', () => {
     render(
       <MemoryRouter initialEntries={['/register']}>
-        <App />
+        <AuthProvider>
+          <App />
+        </AuthProvider>
       </MemoryRouter>
     );
 
@@ -68,8 +75,10 @@ describe('App routing', () => {
 
     render(
       <MemoryRouter initialEntries={['/register']}>
-        <App />
-        <LocationDisplay />
+        <AuthProvider>
+          <App />
+          <LocationDisplay />
+        </AuthProvider>
       </MemoryRouter>
     );
 
@@ -92,8 +101,10 @@ describe('Default route', () => {
   it('renders the login page by default', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
-        <App />
-        <LocationDisplay />
+        <AuthProvider>
+          <App />
+          <LocationDisplay />
+        </AuthProvider>
       </MemoryRouter>
     );
 
@@ -138,7 +149,9 @@ describe('once the login is succesful redirect to dashboard page', () => {
 
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <App />
+        <AuthProvider>
+          <App />
+        </AuthProvider>
       </MemoryRouter>
     );
 
@@ -178,7 +191,9 @@ describe('failed login', () => {
 
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <App />
+        <AuthProvider>
+          <App />
+        </AuthProvider>
       </MemoryRouter>
     );
 
@@ -207,7 +222,9 @@ describe('loading state', () => {
 
     render(
       <MemoryRouter>
-        <App />
+        <AuthProvider>
+          <App />
+        </AuthProvider>
       </MemoryRouter>
     );
 
@@ -252,13 +269,15 @@ describe('loading state', () => {
     login.mockRejectedValue(new Error(errorMessage));
 
     // Render App inside MemoryRouter
-    render(
+   render(
       <MemoryRouter>
-        <App />
+        <AuthProvider>
+          <App />
+        </AuthProvider>
       </MemoryRouter>
     );
 
-     await user.type(
+    await user.type(
       screen.getByLabelText(/^email$/i),
       'victoria@example.com'
     );
@@ -293,8 +312,10 @@ describe('successful registration', async () => {
 
     render(
       <MemoryRouter initialEntries={['/register']}>
-        <App />
-        <LocationDisplay />
+        <AuthProvider>
+          <App />
+          <LocationDisplay />
+        </AuthProvider>
       </MemoryRouter>
     );
 
@@ -340,8 +361,10 @@ describe('failed registration', () => {
 
     render(
       <MemoryRouter initialEntries={['/register']}>
-        <App />
-         <LocationDisplay />
+        <AuthProvider>
+          <App />
+          <LocationDisplay />
+        </AuthProvider>
       </MemoryRouter>
     );
 
@@ -375,8 +398,10 @@ describe('loading state', () => {
 
     render(
       <MemoryRouter initialEntries={['/register']}>
-        <App />
-        <LocationDisplay />
+        <AuthProvider>
+          <App />
+          <LocationDisplay />
+        </AuthProvider>
       </MemoryRouter>
     );
 
@@ -411,6 +436,8 @@ describe('loading state', () => {
 
     expect(screen.getByRole('button', { name: /creating account/i })).toHaveTextContent('Creating account...');
 
+    expect(screen.getByRole('button', { name: /creating account/i })).toBeDisabled();
+
     resolveRegister({
       message: 'Registration successful',
       user: {
@@ -419,8 +446,6 @@ describe('loading state', () => {
         email: 'victoria@example.com',
       },
     });
-
-    expect(screen.getByRole('button', { name: /creating account/i })).toBeDisabled();
 
     expect(await screen.findByRole('heading', { name: /welcome back/i }))
     .toBeInTheDocument();
