@@ -130,6 +130,131 @@ describe('GET /api/companies', () => {
   });
 });
 
+describe('GET /api/companies/:id/applications', () => {
+
+  test('should retrieve a company applications successfully', async () => {
+    const createResponse = await request(app)
+      .post('/api/companies')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: `Lookup Company ${Date.now()}`,
+        website: 'https://lookupcompany.com',
+        location: 'Lagos',
+        industry: 'Technology'
+      });
+
+    const companyId = createResponse.body.data.id;
+    createdCompanyIds.push(companyId);
+
+    const applicationResponse = await request(app)
+      .post('/api/applications')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        dateapplied: '2026-11-11',
+        companyid: companyId,
+        position: 'Frontend Developer',
+        location: 'Lagos',
+        status: 'Applied'
+      });
+
+    const applicationId = applicationResponse.body.id;
+    createdApplicationIds.push(applicationId);
+
+    const applicationResponse2 = await request(app)
+      .post('/api/applications')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        dateapplied: '2026-11-15',
+        companyid: companyId,
+        position: 'Backend Developer',
+        location: 'Lagos',
+        status: 'Applied'
+      });
+
+    const applicationId2 = applicationResponse2.body.id;
+    createdApplicationIds.push(applicationId2);
+
+    const response = await request(app)
+      .get(`/api/companies/${companyId}/applications`)
+      .set('Authorization', `Bearer ${token}`);
+
+    const returnedApplicationIds = response.body.data.map(
+      (application) => application.id
+    );  
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toHaveLength(2);
+    expect(returnedApplicationIds).toContain(applicationId);
+    expect(returnedApplicationIds).toContain(applicationId2);
+  });
+
+  test('should reject requests without an authentication token', async () => {
+    const response = await request(app).get('/api/companies/some-id/applications');
+
+    expect(response.status).toBe(401);
+  });
+
+  test('should prevent users from viewing another user\'s company application history', async () => {
+    // User B's token
+    const anotherUserToken = jwt.sign(
+      { userId: anotherUserId },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+
+  
+    const createResponse = await request(app)
+    .post('/api/companies')
+    .set('Authorization', `Bearer ${anotherUserToken}`)
+    .send({
+      name: `Private Company ${Date.now()}`,
+      website: 'https://privatecompany.com',
+      location: 'Lagos',
+      industry: 'Technology'
+    });
+
+    expect(createResponse.status).toBe(201);
+    const companyId = createResponse.body.data.id;
+
+  
+    createdCompanyIds.push(companyId);
+
+    // User A attempts to retrieve User B's company
+    const response = await request(app)
+      .get(`/api/companies/${companyId}/applications`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.message).toBe('Company not found');
+  });
+
+  test('should return an empty array when a company has no applications', async () => {
+    const createResponse = await request(app)
+    .post('/api/companies')
+    .set('Authorization', `Bearer ${token}`)
+    .send({
+      name: `Private Company ${Date.now()}`,
+      website: 'https://privatecompany.com',
+      location: 'Lagos',
+      industry: 'Technology'
+    });
+
+    expect(createResponse.status).toBe(201);
+    const companyId = createResponse.body.data.id;
+
+  
+    createdCompanyIds.push(companyId);
+
+    const response = await request(app)
+      .get(`/api/companies/${companyId}/applications`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([]);
+  });
+
+});
+
 describe('POST /api/companies', () => {
 
   test('should create a company successfully', async () => {

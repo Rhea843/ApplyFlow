@@ -48,6 +48,51 @@ export const fetchCompanies = async (req, res) => {
   }
 };
 
+export const fetchCompanyApplications = async (req, res) => {
+
+  try{
+
+    const userId = req.user.userId;
+    const { id } = req.params;
+
+    const result = await pool.query(
+      `SELECT 1
+      FROM companies
+      WHERE id = $1 AND userid = $2`,
+    [id, userId])
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Company not found' });
+    }
+
+    const applications = await pool.query(
+      `SELECT
+        id,
+        companyid,
+        position,
+        location,
+        status,
+        TO_CHAR(dateapplied, 'YYYY-MM-DD') AS dateapplied
+      FROM applications
+      WHERE companyid = $1 AND userid = $2
+      ORDER BY dateapplied DESC`,
+      [id, userId]
+    );
+
+    return res.status(200).json({ data: applications.rows });
+
+  }catch(error){
+    console.error('Error fetching company applications:', error);
+    return res.status(500).json({
+      message: 'Error fetching company applications'
+    });
+
+  }
+  
+
+  
+}
+
 export const fetchCompanyById = async (req, res) => {
   try {
     const userId = req.user.userId;
