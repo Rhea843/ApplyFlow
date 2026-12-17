@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { app } from '../src/app.js';
 import { pool } from '../src/config/db.js';
-import { afterAll } from '@jest/globals';
+import { afterAll, expect } from '@jest/globals';
 
 
 const createdCompanyIds = [];
@@ -38,10 +38,13 @@ describe('POST /api/applications', () => {
       .post('/api/companies')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        name: `Application Test Company ${Date.now()}`
+        name: `Application Test Company ${Date.now()}`,
+        industry: 'Technology',
       });
-
+      
+   
     expect(companyResponse.status).toBe(201);
+    
 
     const companyId = companyResponse.body.data.id;
     createdCompanyIds.push(companyId);
@@ -95,7 +98,8 @@ describe('POST /api/applications', () => {
       .post('/api/companies')
       .set('Authorization', `Bearer ${anotherUserToken}`)
       .send({
-        name: `Another User Company ${Date.now()}`
+        name: `Another User Company ${Date.now()}`,
+        industry: 'Technology',
       });
 
     expect(companyResponse.status).toBe(201);
@@ -155,6 +159,7 @@ describe('GET /api/applications', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         name: companyName,
+        industry: 'Technology',
       });
 
     const companyId = createResponse.body.data.id;
@@ -197,6 +202,7 @@ describe('GET /api/applications', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         name: companyName,
+        industry: 'Technology',
       });
 
     const companyId = createResponse.body.data.id;
@@ -233,6 +239,7 @@ describe('GET /api/applications', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         name: companyName,
+        industry: 'Technology',
      });
 
      const companyId = createResponse.body.data.id;
@@ -314,6 +321,7 @@ describe('GET /api/applications', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         name: companyName1,
+        industry: 'Technology',
       });
 
     const companyId1 = createResponse1.body.data.id;
@@ -344,6 +352,7 @@ describe('GET /api/applications', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         name: companyName2,
+        industry: 'Technology'
       });
 
     const companyId2 = createResponse2.body.data.id;
@@ -411,6 +420,7 @@ describe('GET /api/applications', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         name: companyName,
+        industry: 'Technology',
       });
 
     const companyId = createResponse1.body.data.id;
@@ -566,6 +576,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName,
+      industry: 'Technology',
     });
 
     const companyId = createResponse.body.data.id;
@@ -639,6 +650,7 @@ describe('GET /api/applications', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         name: companyName,
+        industry: 'Technology',
      });
 
      const companyId = createResponse.body.data.id;
@@ -712,6 +724,7 @@ describe('GET /api/applications', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         name: companyName,
+        industry: 'Technology',
     });
 
     const companyId = createResponse.body.data.id;
@@ -808,6 +821,7 @@ describe('GET /api/applications', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         name: companyName,
+        industry: 'Technology',
      });
 
      const companyId = createResponse.body.data.id;
@@ -907,6 +921,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName,
+      industry: 'Technology',
     });
 
     const companyId = createResponse.body.data.id;
@@ -989,6 +1004,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName1,
+      industry: 'Technology',
     });
 
     const companyId = createResponse.body.data.id;
@@ -1000,6 +1016,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName2,
+      industry: 'Technology'
     });
 
     const companyId2 = createResponse2.body.data.id;
@@ -1011,6 +1028,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName3,
+      industry: 'Technology'
     });
 
     const companyId3 = createResponse3.body.data.id;
@@ -1103,6 +1121,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName,
+      industry: 'Technology',
     });
 
     const companyId = createResponse.body.data.id;
@@ -1182,6 +1201,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName,
+      industry: 'Technology',
     });
 
     const companyId = createResponse.body.data.id;
@@ -1263,6 +1283,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName,
+      industry: 'Technology',
     });
 
     const companyId = createResponse.body.data.id;
@@ -1344,6 +1365,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName,
+      industry: 'Technology',
     });
 
     const companyId = createResponse.body.data.id;
@@ -1427,6 +1449,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName,
+      industry: 'Technology',
     });
 
     const companyId = createResponse.body.data.id;
@@ -1440,6 +1463,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName2,
+      industry: 'Technology'
     });
 
     const companyId2 = createResponse2.body.data.id;
@@ -1453,6 +1477,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName3,
+      industry: 'Technology'
     });
 
     const companyId3 = createResponse3.body.data.id;
@@ -1538,6 +1563,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName,
+      industry: 'Technology',
     });
 
     const companyId = createResponse.body.data.id;
@@ -1551,6 +1577,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName2,
+      industry: 'Technology'
     });
 
     const companyId2 = createResponse2.body.data.id;
@@ -1564,6 +1591,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName3,
+      industry: 'Technology'
     });
 
     const companyId3 = createResponse3.body.data.id;
@@ -1647,6 +1675,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName,
+      industry: 'Technology',
     });
 
     const companyId = createResponse.body.data.id;
@@ -1728,6 +1757,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName,
+      industry: 'Technology',
     });
 
     const companyId = createResponse.body.data.id;
@@ -1827,6 +1857,7 @@ describe('GET /api/applications', () => {
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: companyName,
+      industry: 'Technology',
     });
 
     const companyId = createResponse.body.data.id;
@@ -1898,6 +1929,101 @@ describe('GET /api/applications', () => {
     ]);
   }); 
 
+});
+
+describe('GET /api/applications/:id', () => {
+  test('should retrieve a single application successfully', async () => {
+   const companyName = `Lookup Company ${Date.now()}`;
+
+    const createResponse = await request(app)
+      .post('/api/companies')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: companyName,
+        industry: 'Technology'
+      });
+
+    const companyId = createResponse.body.data.id;
+    createdCompanyIds.push(companyId);
+
+    const applicationResponse = await request(app)
+      .post('/api/applications')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        dateapplied: '2026-11-11',
+        companyid: companyId,
+        position: 'Frontend Developer',
+        location: 'Lagos',
+        status: 'Applied'
+      });
+
+    const applicationId = applicationResponse.body.id;
+    createdApplicationIds.push(applicationId);
+
+    const response = await request(app)
+      .get(`/api/applications/${applicationId}`)
+      .set('Authorization', `Bearer ${token}`); 
+
+    expect(response.status).toBe(200);
+
+    expect(response.body.id).toBe(applicationId);
+    expect(response.body.position).toBe('Frontend Developer');
+    expect(response.body.companyid).toBe(companyId);
+  });
+
+  test('should reject requests without an authentication token', async () => {
+    const response = await request(app)
+      .get('/api/applications/some-id')
+
+    expect(response.status).toBe(401);
+  });
+
+  test('should reject non-existing application', async () => {
+    const response = await request(app)
+      .get('/api/applications/00000000-0000-4000-8000-000000000001')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.message).toBe('Application not found');
+  });
+
+  test('should not retrieve another user application', async () => {
+
+    const companyName = `Amazon Company ${Date.now()}`;
+
+    const createResponse = await request(app)
+      .post('/api/companies')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: companyName,
+        industry: 'Technology',
+      });
+
+    const companyId = createResponse.body.data.id;
+    createdCompanyIds.push(companyId);
+
+    const applicationResponse = await request(app)
+      .post('/api/applications')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        dateapplied: '2026-11-11',
+        companyid: companyId,
+        position: 'Backend Developer',
+        location: 'Lagos',
+        status: 'Applied'
+      });
+    const applicationId = applicationResponse.body.id;
+    createdApplicationIds.push(applicationId);
+
+    expect(applicationResponse.status).toBe(201);
+
+    const response = await request(app)
+      .get(`/api/applications/${applicationId}`)
+      .set('Authorization', `Bearer ${anotherUserToken}`);
+    
+    expect(response.status).toBe(404);
+    expect(response.body.message).toBe('Application not found');
+  });
 });
 
 afterAll(async () => {
