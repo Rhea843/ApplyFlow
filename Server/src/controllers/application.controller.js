@@ -227,14 +227,15 @@ export const fetchApplicationById = async (req, res) => {
 
     const result = await pool.query(
       `SELECT
-        id,
-        companyid,
-        position,
-        location,
-        status,
-        TO_CHAR(dateapplied, 'YYYY-MM-DD') AS dateapplied
-      FROM applications
-      WHERE id = $1 AND userid = $2`,
+          a.id,
+          a.position,
+          a.location AS application_location,
+          a.status,
+          TO_CHAR(a.dateapplied, 'YYYY-MM-DD') AS date_applied,
+          c.name AS company_name
+        FROM applications a
+        LEFT JOIN companies c ON c.id = a.companyid
+        WHERE a.id = $1 AND a.userid = $2`,
       [id, userId]
     );
     
@@ -256,6 +257,53 @@ export const fetchApplicationById = async (req, res) => {
 
 }
 
+export const fetchApplicationActivities = async (req, res) => {
+  const { id } = req.params;
+  const userId = req.user.userId;
+
+  try {
+    // Confirm that the application belongs to the authenticated user.
+    const application = await pool.query(
+      `SELECT id
+       FROM applications
+       WHERE id = $1 AND userid = $2`,
+      [id, userId]
+    );
+
+    if (application.rows.length === 0) {
+      return res.status(404).json({
+        message: 'Application not found'
+      });
+    }
+
+    // Retrieve activities, newest first.
+    const activities = await pool.query(
+      `SELECT
+         id,
+         application_id,
+         activity_type,
+         description,
+         metadata,
+         created_at
+       FROM application_activities
+       WHERE application_id = $1
+       ORDER BY created_at DESC, id DESC`,
+      [id]
+    );
+
+    return res.status(200).json({
+      data: activities.rows
+    });
+
+  } catch (error) {
+    console.error('Error fetching application activities:', error);
+
+    return res.status(500).json({
+      message: 'Error fetching application activities'
+    });
+  }
+};
+
 export const createApplication = async (req, res) => {
   const userId = req.user.userId;
 
@@ -267,31 +315,68 @@ export const createApplication = async (req, res) => {
       errors: result.error.issues
     });
   }
+
+  const client = await pool.connect();
+
   try {
-    const company = await pool.query(
+    await client.query('BEGIN');
+
+    const company = await client.query(
       'SELECT id FROM companies WHERE id = $1 AND userid = $2',
       [result.data.companyid, userId]
     );
 
     if (company.rows.length === 0) {
+      await client.query('ROLLBACK');
+
       return res.status(404).json({
         message: 'Company not found'
       });
     }
 
-
-    const application = await pool.query(
-      `INSERT INTO applications 
-      (dateapplied, userid, companyid, position, location, status) 
-      VALUES ($1, $2, $3, $4, $5, $6)
-      RETURNING *`,
-      [result.data.dateapplied, userId, result.data.companyid, result.data.position, result.data.location, result.data.status]
+    const application = await client.query(
+      `INSERT INTO applications
+       (dateapplied, userid, companyid, position, location, status)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING *`,
+      [
+        result.data.dateapplied,
+        userId,
+        result.data.companyid,
+        result.data.position,
+        result.data.location,
+        result.data.status
+      ]
     );
 
-    res.status(201).json(application.rows[0]);
+    const applicationId = application.rows[0].id;
+
+    await client.query(
+      `INSERT INTO application_activities
+       (application_id, activity_type, description)
+       VALUES ($1, $2, $3)`,
+      [
+        applicationId,
+        'created',
+        'Application created'
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    return res.status(201).json(application.rows[0]);
+
   } catch (error) {
+    await client.query('ROLLBACK');
+
     console.error('Error creating application:', error);
-    res.status(500).json({ message: 'Error creating application' });
+
+    return res.status(500).json({
+      message: 'Error creating application'
+    });
+
+  } finally {
+    client.release();
   }
 };
 
@@ -299,9 +384,6 @@ export const createApplication = async (req, res) => {
 export const updateApplication = async (req, res) => {
   const { id } = req.params;
   const userId = req.user.userId;
-
-  const fields = [];
-  const values = [];
 
   const result = applicationUpdateValidator.safeParse(req.body);
 
@@ -312,46 +394,123 @@ export const updateApplication = async (req, res) => {
     });
   }
 
+  const fields = [];
+  const values = [];
+
   for (const [key, value] of Object.entries(result.data)) {
     fields.push(`${key} = $${fields.length + 1}`);
     values.push(value);
   }
-  try{
-    if (fields.length === 0) {
-     return res.status(400).json({ message: 'No fields to update' });
-    } 
 
+  if (fields.length === 0) {
+    return res.status(400).json({
+      message: 'No fields to update'
+    });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    // Retrieve the existing application and lock it during the transaction.
+    const existingApplication = await client.query(
+      `SELECT *
+       FROM applications
+       WHERE id = $1 AND userid = $2
+       FOR UPDATE`,
+      [id, userId]
+    );
+
+    if (existingApplication.rows.length === 0) {
+      await client.query('ROLLBACK');
+
+      return res.status(404).json({
+        message: 'Application not found'
+      });
+    }
+
+    const previousApplication = existingApplication.rows[0];
+
+    // Validate ownership of a newly selected company.
     if (result.data.companyid) {
-      const company = await pool.query(
-        'SELECT id FROM companies WHERE id = $1 AND userid = $2',
+      const company = await client.query(
+        `SELECT id
+         FROM companies
+         WHERE id = $1 AND userid = $2`,
         [result.data.companyid, userId]
       );
 
       if (company.rows.length === 0) {
+        await client.query('ROLLBACK');
+
         return res.status(404).json({
           message: 'Company not found'
         });
       }
     }
 
-    const application = await pool.query(
-      `UPDATE applications SET ${fields.join(', ')} 
-       WHERE id = $${fields.length + 1} AND userid = $${fields.length + 2}
-       RETURNING *
-      `,
+    // Update the application.
+    const application = await client.query(
+      `UPDATE applications
+       SET ${fields.join(', ')}
+       WHERE id = $${fields.length + 1}
+       AND userid = $${fields.length + 2}
+       RETURNING *`,
       [...values, id, userId]
     );
 
-    if (application.rows.length === 0) {
-      return res.status(404).json({
-        message: 'Application not found'
-      });
-    }
+    const updatedApplication = application.rows[0];
 
-    res.status(200).json(application.rows[0]);
-  }catch (error) {
+    // Determine which activity should be recorded.
+    const statusChanged =
+      result.data.status !== undefined &&
+      result.data.status !== previousApplication.status;
+
+    const activityType = statusChanged
+      ? 'status_changed'
+      : 'updated';
+
+    const metadata = statusChanged
+      ? {
+          oldStatus: previousApplication.status,
+          newStatus: updatedApplication.status,
+          changedFields: Object.keys(result.data)
+        }
+      : {
+          changedFields: Object.keys(result.data)
+        };
+
+    // Record the activity.
+    await client.query(
+      `INSERT INTO application_activities
+       (application_id, activity_type, description, metadata)
+       VALUES ($1, $2, $3, $4)`,
+      [
+        id,
+        activityType,
+        statusChanged
+          ? `Application status changed from ${previousApplication.status} to ${updatedApplication.status}`
+          : 'Application details updated',
+        JSON.stringify(metadata)
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    return res.status(200).json(updatedApplication);
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+
     console.error('Error updating application:', error);
-    res.status(500).json({ message: 'Error updating application' });
+
+    return res.status(500).json({
+      message: 'Error updating application'
+    });
+
+  } finally {
+    client.release();
   }
 };
 

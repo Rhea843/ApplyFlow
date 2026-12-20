@@ -140,6 +140,49 @@ describe('POST /api/applications', () => {
 
     ;
   });
+
+  test('should automatically create a created activity when an application is created', async () => {
+    const companyResponse = await request(app)
+      .post('/api/companies')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: `Activity Test Company ${Date.now()}`,
+        industry: 'Technology',
+      });
+
+    expect(companyResponse.status).toBe(201);
+
+    const companyId = companyResponse.body.data.id;
+    createdCompanyIds.push(companyId);
+
+    const applicationResponse = await request(app)
+      .post('/api/applications')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        dateapplied: '2026-11-11',
+        companyid: companyId,
+        position: 'Backend Developer',
+        location: 'Lagos',
+        status: 'Applied'
+      });
+
+    expect(applicationResponse.status).toBe(201);
+
+    const applicationId = applicationResponse.body.id;
+    createdApplicationIds.push(applicationId);
+
+    // Check that an activity was automatically created.
+    const activityResult = await pool.query(
+      `SELECT application_id, activity_type
+      FROM application_activities
+      WHERE application_id = $1`,
+      [applicationId]
+    );
+
+    expect(activityResult.rows).toHaveLength(1);
+    expect(activityResult.rows[0].application_id).toBe(applicationId);
+    expect(activityResult.rows[0].activity_type).toBe('created');
+  });
 });
 
 describe('GET /api/applications', () => {
@@ -1968,7 +2011,6 @@ describe('GET /api/applications/:id', () => {
 
     expect(response.body.id).toBe(applicationId);
     expect(response.body.position).toBe('Frontend Developer');
-    expect(response.body.companyid).toBe(companyId);
   });
 
   test('should reject requests without an authentication token', async () => {
@@ -2021,6 +2063,185 @@ describe('GET /api/applications/:id', () => {
       .get(`/api/applications/${applicationId}`)
       .set('Authorization', `Bearer ${anotherUserToken}`);
     
+    expect(response.status).toBe(404);
+    expect(response.body.message).toBe('Application not found');
+  });
+});
+
+describe('PATCH /api/applications/:id', () => {
+  test('should update application status and create a status_changed activity', async () => {
+    // Create a company.
+    const companyResponse = await request(app)
+      .post('/api/companies')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: `PATCH Activity Company ${Date.now()}`,
+        industry: 'Technology',
+      });
+
+    expect(companyResponse.status).toBe(201);
+
+    const companyId = companyResponse.body.data.id;
+    createdCompanyIds.push(companyId);
+
+    // Create an application.
+    const applicationResponse = await request(app)
+      .post('/api/applications')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        dateapplied: '2026-11-11',
+        companyid: companyId,
+        position: 'Backend Developer',
+        location: 'Lagos',
+        status: 'Applied'
+      });
+
+    expect(applicationResponse.status).toBe(201);
+
+    const applicationId = applicationResponse.body.id;
+    createdApplicationIds.push(applicationId);
+
+    // Change the application status.
+    const updateResponse = await request(app)
+      .patch(`/api/applications/${applicationId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        status: 'Interview'
+      });
+
+    expect(updateResponse.status).toBe(200);
+    expect(updateResponse.body.status).toBe('Interview');
+
+    // Verify the activity.
+    const activityResult = await pool.query(
+      `SELECT activity_type, metadata
+       FROM application_activities
+       WHERE application_id = $1
+       ORDER BY created_at DESC`,
+      [applicationId]
+    );
+
+    expect(activityResult.rows[0].activity_type).toBe('status_changed');
+    expect(activityResult.rows[0].metadata).toMatchObject({
+      oldStatus: 'Applied',
+      newStatus: 'Interview'
+    });
+  });
+});
+
+describe('GET /api/applications/:id/activities', () => {
+  test('should retrieve application activities in descending chronological order', async () => {
+    // Create a company.
+    const companyResponse = await request(app)
+      .post('/api/companies')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: `Activity Retrieval Company ${Date.now()}`,
+        industry: 'Technology',
+      });
+
+    expect(companyResponse.status).toBe(201);
+
+    const companyId = companyResponse.body.data.id;
+    createdCompanyIds.push(companyId);
+
+    // Create an application.
+    const applicationResponse = await request(app)
+      .post('/api/applications')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        dateapplied: '2026-11-11',
+        companyid: companyId,
+        position: 'Backend Developer',
+        location: 'Lagos',
+        status: 'Applied'
+      });
+
+    expect(applicationResponse.status).toBe(201);
+
+    const applicationId = applicationResponse.body.id;
+    createdApplicationIds.push(applicationId);
+
+    // Change its status to generate another activity.
+    const updateResponse = await request(app)
+      .patch(`/api/applications/${applicationId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        status: 'Interview'
+      });
+
+    expect(updateResponse.status).toBe(200);
+
+    // Retrieve the activities.
+    const response = await request(app)
+      .get(`/api/applications/${applicationId}/activities`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toHaveLength(2);
+
+    expect(response.body.data[0].activity_type).toBe('status_changed');
+    expect(response.body.data[1].activity_type).toBe('created');
+
+    expect(response.body.data[0].metadata).toMatchObject({
+      oldStatus: 'Applied',
+      newStatus: 'Interview'
+    });
+  });
+
+  test('should reject requests without an authentication token', async () => {
+    const response = await request(app)
+      .get('/api/applications/00000000-0000-0000-0000-000000000000/activities');
+
+    expect(response.status).toBe(401);
+  });
+
+  test('should return 404 for a non-existing application', async () => {
+    const response = await request(app)
+      .get('/api/applications/00000000-0000-0000-0000-000000000000/activities')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.message).toBe('Application not found');
+  });
+
+  test('should not retrieve another user application activities', async () => {
+    // Create a company owned by the first user.
+    const companyResponse = await request(app)
+      .post('/api/companies')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: `Private Activity Company ${Date.now()}`,
+        industry: 'Technology',
+      });
+
+    expect(companyResponse.status).toBe(201);
+
+    const companyId = companyResponse.body.data.id;
+    createdCompanyIds.push(companyId);
+
+    // Create an application owned by the first user.
+    const applicationResponse = await request(app)
+      .post('/api/applications')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        dateapplied: '2026-11-11',
+        companyid: companyId,
+        position: 'Backend Developer',
+        location: 'Lagos',
+        status: 'Applied'
+      });
+
+    expect(applicationResponse.status).toBe(201);
+
+    const applicationId = applicationResponse.body.id;
+    createdApplicationIds.push(applicationId);
+
+    // Attempt to retrieve its activities using another user's token.
+    const response = await request(app)
+      .get(`/api/applications/${applicationId}/activities`)
+      .set('Authorization', `Bearer ${anotherUserToken}`);
+
     expect(response.status).toBe(404);
     expect(response.body.message).toBe('Application not found');
   });

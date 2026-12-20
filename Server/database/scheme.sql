@@ -1,3 +1,8 @@
+
+-- Required extensions
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+-- Enum types
 CREATE TYPE application_status AS ENUM (
     'Applied',
     'Interview',
@@ -12,6 +17,7 @@ CREATE TYPE interview_status AS ENUM (
     'Rescheduled'
 );
 
+-- Users
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name TEXT NOT NULL,
@@ -19,38 +25,83 @@ CREATE TABLE users (
     password TEXT NOT NULL
 );
 
+-- Companies
 CREATE TABLE companies (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL,
     name TEXT NOT NULL,
     website TEXT,
     location TEXT,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    UNIQUE (user_id, name),
-    UNIQUE(id, user_id)
+    userid UUID NOT NULL,
+    industry TEXT NOT NULL,
+
+    CONSTRAINT companies_userid_fkey
+        FOREIGN KEY (userid)
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT companies_userid_name_key
+        UNIQUE (userid, name),
+
+    CONSTRAINT companies_id_userid_key
+        UNIQUE (id, userid),
+
+    CONSTRAINT companies_industry_check
+        CHECK (industry IN (
+            'Technology',
+            'Finance & Banking',
+            'Healthcare',
+            'Education',
+            'Government & Public Sector',
+            'Media & Entertainment',
+            'Retail & E-commerce',
+            'Manufacturing',
+            'Telecommunications',
+            'Real Estate & Construction',
+            'Consulting & Professional Services',
+            'Logistics & Transportation',
+            'Energy & Utilities',
+            'Hospitality & Tourism',
+            'Agriculture',
+            'Other'
+        ))
 );
 
-CREATE TABLE applications(
+-- Applications
+CREATE TABLE applications (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL,
-    company_id UUID NOT NULL,
+    userid UUID NOT NULL,
+    companyid UUID NOT NULL,
     position TEXT NOT NULL,
     location TEXT NOT NULL,
-    date_applied DATE NOT NULL,
+    dateapplied DATE NOT NULL,
     status application_status NOT NULL,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    FOREIGN KEY (company_id, user_id) REFERENCES companies(id, user_id) ON DELETE CASCADE
+
+    CONSTRAINT applications_userid_fkey
+        FOREIGN KEY (userid)
+        REFERENCES users(id),
+
+    CONSTRAINT applications_company_owner_fkey
+        FOREIGN KEY (companyid, userid)
+        REFERENCES companies(id, userid)
 );
 
-CREATE TABLE application_status_history(
+-- Application activities
+CREATE TABLE application_activities (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     application_id UUID NOT NULL,
-    status application_status NOT NULL,
-    changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE
+    activity_type TEXT NOT NULL,
+    description TEXT NOT NULL,
+    metadata JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT application_activities_application_id_fkey
+        FOREIGN KEY (application_id)
+        REFERENCES applications(id)
+        ON DELETE CASCADE
 );
 
-CREATE TABLE interviews(
+-- Interviews
+CREATE TABLE interviews (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     application_id UUID NOT NULL,
     interview_date DATE NOT NULL,
@@ -61,11 +112,29 @@ CREATE TABLE interviews(
     location TEXT,
     meeting_link TEXT,
     notes TEXT,
-    rescheduled_from_interview_id UUID, 
+    rescheduled_from_interview_id UUID,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE,
-    FOREIGN KEY (rescheduled_from_interview_id) REFERENCES interviews(id) ON DELETE SET NULL,
 
-    CHECK (rescheduled_from_interview_id IS NULL
-       OR rescheduled_from_interview_id <> id)
+    CONSTRAINT interviews_application_id_fkey
+        FOREIGN KEY (application_id)
+        REFERENCES applications(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT interviews_rescheduled_from_interview_id_fkey
+        FOREIGN KEY (rescheduled_from_interview_id)
+        REFERENCES interviews(id)
+        ON DELETE SET NULL,
+
+    CONSTRAINT interviews_check
+        CHECK (
+            rescheduled_from_interview_id IS NULL
+            OR rescheduled_from_interview_id <> id
+        )
 );
+
+-- Additional indexes
+CREATE INDEX idx_application_activities_application_created
+    ON application_activities (application_id, created_at DESC);
+
+CREATE INDEX idx_companies_name_trgm
+    ON companies USING GIN (name gin_trgm_ops);
