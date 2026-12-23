@@ -729,14 +729,14 @@ describe('PATCH /api/interviews/:id', () => {
 
   })
 
-  test('should reject an updating the status field as it is a protected field', async () => {
+  test('should accept update to the status of completed', async () => {
 
     const response = await request(app)
     .post('/api/interviews')
     .set('Authorization', `Bearer ${token}`)
     .send({
       application_id: ownedInterviewApplicationId,
-      interview_date: '2026-12-01',
+      interview_date: '2026-12-28',
       interview_time: '10:00',
       timezone: 'Africa/Lagos',
       interview_type: 'Technical Interview',
@@ -761,9 +761,9 @@ describe('PATCH /api/interviews/:id', () => {
       [interviewId]
     );
 
-    expect(result.status).toBe(400);
-    expect(result.body.message).toBe('Invalid interview data');
-    expect(check.rows[0].status).toBe('Scheduled');
+    expect(result.status).toBe(200);
+    expect(result.body.data.status).toBe('Completed');
+    expect(check.rows[0].status).toBe('Completed');
 
   })
 
@@ -1002,7 +1002,7 @@ describe('PATCH /api/interviews/:id', () => {
     expect(check.rows[0].application_id).toBe(ownedInterviewApplicationId);
   })
 
-  test('should reject updates to status', async () => {
+  test('should accept updates to the status of completed ', async () => {
 
     const response = await request(app)
     .post('/api/interviews')
@@ -1033,9 +1033,81 @@ describe('PATCH /api/interviews/:id', () => {
       [interviewId]
     );
 
+    expect(result.status).toBe(200);
+    expect(result.body.data.status).toBe('Completed');
+    expect(check.rows[0].status).toBe('Completed');
+  })
+
+  test('should accept update to the status of cancelled', async () => {
+
+    const response = await request(app)
+      .post('/api/interviews')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        application_id: ownedInterviewApplicationId,
+        interview_date: '2026-12-28',
+        interview_time: '10:00',
+        timezone: 'Africa/Lagos',
+        interview_type: 'Technical Interview'
+      });
+
+    expect(response.status).toBe(201);
+
+    const interviewId = response.body.data.id;
+    createdInterviewIds.push(interviewId);
+
+    const result = await request(app)
+      .patch(`/api/interviews/${interviewId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        status: 'Cancelled'
+      });
+
+    const check = await pool.query(
+      'SELECT status FROM interviews WHERE id = $1',
+      [interviewId]
+    );
+
+    expect(result.status).toBe(200);
+    expect(result.body.data.status).toBe('Cancelled');
+    expect(check.rows[0].status).toBe('Cancelled');
+
+  });
+
+  test('should reject an invalid status value', async () => {
+
+    const response = await request(app)
+      .post('/api/interviews')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        application_id: ownedInterviewApplicationId,
+        interview_date: '2026-12-28',
+        interview_time: '10:00',
+        timezone: 'Africa/Lagos',
+        interview_type: 'Technical Interview'
+      });
+
+    expect(response.status).toBe(201);
+
+    const interviewId = response.body.data.id;
+    createdInterviewIds.push(interviewId);
+
+    const result = await request(app)
+      .patch(`/api/interviews/${interviewId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        status: 'Rescheduled'
+      });
+
+    const check = await pool.query(
+      'SELECT status FROM interviews WHERE id = $1',
+      [interviewId]
+    );
+
     expect(result.status).toBe(400);
     expect(check.rows[0].status).toBe('Scheduled');
-  })
+
+  });
 
   test('should reject updates to id', async () => {
 
