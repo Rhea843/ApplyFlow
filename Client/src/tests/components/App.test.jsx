@@ -11,6 +11,20 @@ vi.mock('../../services/auth.js', () => ({
   register: vi.fn(),
 }));
 
+vi.mock('../../services/dashboard', () => ({
+  getDashboardStats: vi.fn().mockResolvedValue({
+    activeApplications: 0,
+    scheduledInterviews: 0,
+    successRate: 0,
+  }),
+}));
+
+vi.mock('../../services/application', () => ({
+  getApplications: vi.fn().mockResolvedValue({
+    data: [],
+  }),
+}));
+
 function LocationDisplay() {
   const location = useLocation();
 
