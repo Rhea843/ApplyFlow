@@ -1,5 +1,7 @@
+import { createPortal } from 'react-dom';
+
 const LogoutModal = ({ onCancel, onConfirm }) => {
-  return (
+  return createPortal (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
       <div
         role="dialog"
@@ -20,7 +22,8 @@ const LogoutModal = ({ onCancel, onConfirm }) => {
           <button type="button" onClick={onConfirm} className="bg-[#FF383C] px-4 py-2 text-[#f4f4f4] rounded-lg hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">Logout</button> 
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
