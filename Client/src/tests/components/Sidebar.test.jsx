@@ -236,7 +236,7 @@ describe('Sidebar', () => {
 
   it('applies active styling to Companies when its route is active', () => {
     render(
-      <MemoryRouter initialEntries={['/dashboard/companies']}>
+      <MemoryRouter initialEntries={['/companies']}>
         <Sidebar />
       </MemoryRouter>
     );
@@ -248,7 +248,7 @@ describe('Sidebar', () => {
 
   it('does not apply active styling to Dashboard on a nested route', () => {
     render(
-      <MemoryRouter initialEntries={['/dashboard/companies']}>
+      <MemoryRouter initialEntries={['/companies']}>
         <Sidebar />
       </MemoryRouter>
     );

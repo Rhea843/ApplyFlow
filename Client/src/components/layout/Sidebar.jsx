@@ -76,10 +76,10 @@ const Sidebar = ({ isOpen, onClose }) => {
             {showApplications && (
               <ul className="ml-8 flex flex-col gap-3 text-sm">
                 <li>
-                  <NavLink to="/dashboard/applications" onClick={onClose}>All</NavLink>
+                  <NavLink to="/applications" onClick={onClose}>All</NavLink>
                 </li>
                 <li>
-                  <NavLink to="/dashboard/applications?status=Applied" onClick={onClose}>Applied</NavLink>
+                  <NavLink to="/applications/applied" onClick={onClose}>Applied</NavLink>
                 </li>
                 <li>
                   <button
@@ -98,32 +98,32 @@ const Sidebar = ({ isOpen, onClose }) => {
                 {showInterviews && (
                   <ul className="ml-4 flex flex-col gap-3 pl-4">
                     <li>
-                      <NavLink to="/dashboard/interviews" onClick={onClose}>All Interviews</NavLink>
+                      <NavLink to="/interviews" onClick={onClose}>All Interviews</NavLink>
                     </li>
                     <li>
-                      <NavLink to="/dashboard/interviews?status=Scheduled" onClick={onClose}>Scheduled</NavLink>
+                      <NavLink to="/interviews/scheduled" onClick={onClose}>Scheduled</NavLink>
                     </li>
                     <li>
-                      <NavLink to="/dashboard/interviews?status=Completed" onClick={onClose}>Completed</NavLink>
+                      <NavLink to="/interviews?status=Completed" onClick={onClose}>Completed</NavLink>
                     </li>
                     <li>
-                      <NavLink to="/dashboard/interviews?status=Cancelled" onClick={onClose}>Cancelled</NavLink>
+                      <NavLink to="/interviews?status=Cancelled" onClick={onClose}>Cancelled</NavLink>
                     </li>
                     <li>
-                      <NavLink to="/dashboard/interviews?status=Rescheduled" onClick={onClose}>Rescheduled</NavLink>
+                      <NavLink to="/interviews?status=Rescheduled" onClick={onClose}>Rescheduled</NavLink>
                     </li>
                   </ul>
                 )}
                 <li>
-                  <NavLink to="/dashboard/applications?status=Offer" onClick={onClose}>Offer</NavLink>
+                  <NavLink to="/applications/Offer" onClick={onClose}>Offer</NavLink>
                 </li>
                 <li>
-                  <NavLink to="/dashboard/applications?status=Rejected" onClick={onClose}>Rejected</NavLink>
+                  <NavLink to="/applications/Rejected" onClick={onClose}>Rejected</NavLink>
                 </li>
               </ul>
             )}
             <li>
-              <NavLink to="/dashboard/companies" end onClick={onClose}>
+              <NavLink to="/companies" end onClick={onClose}>
                 {({ isActive }) => (
                   <div className={`flex items-center gap-3 ${isActive ? 'font-semibold' : 'font-normal'}`}>
                     <span className="w-6 flex shrink-0 justify-center">
