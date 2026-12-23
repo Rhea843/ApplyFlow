@@ -3,6 +3,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { describe, it, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import DashboardLayout from '../../components/layout/DashboardLayout';
+import CompanyLayout from '../../components/layout/CompanyLayout';
 
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({
@@ -99,10 +100,10 @@ describe('DashboardLayout', () => {
         <Routes>
           <Route path="/dashboard" element={<DashboardLayout />}>
             <Route index element={<h1>Dashboard Overview</h1>} />
-            <Route
-              path="companies"
-              element={<h1>Companies Page</h1>}
-            />
+          </Route>
+
+          <Route path="/companies" element={<CompanyLayout />}>
+            <Route index element={<h1>Companies Page</h1>} />
           </Route>
         </Routes>
       </MemoryRouter>
