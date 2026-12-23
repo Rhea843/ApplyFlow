@@ -4,17 +4,20 @@ import { interviewValidator, updateInterviewValidator, interviewIdValidator, res
 
 export const createInterview = async (req, res) => {
 
+  const validation = interviewValidator.safeParse(req.body);
+
+  if (!validation.success) {
+    return res.status(400).json({
+      message: 'Invalid interview data',
+      errors: validation.error.issues
+    });
+  }
+
+  const userId = req.user.userId;
+  const client = await pool.connect();
+
   try {
-   const validation = interviewValidator.safeParse(req.body);
-
-    if (!validation.success) {
-        return res.status(400).json({
-            message: 'Invalid interview data',
-            errors: validation.error.issues
-        });
-    }
-
-    const userId = req.user.userId;
+   await client.query('BEGIN');
 
     const {
       application_id,
@@ -27,7 +30,7 @@ export const createInterview = async (req, res) => {
       notes
     } = validation.data;
 
-    const applicationResult = await pool.query(
+    const applicationResult = await client.query(
       `SELECT id, status
       FROM applications
       WHERE id = $1
@@ -36,18 +39,23 @@ export const createInterview = async (req, res) => {
     );
 
     if (applicationResult.rows.length === 0) {
+
+      await client.query('ROLLBACK');
+
       return res.status(404).json({
         message: 'Application not found'
       });
     }
 
     if (applicationResult.rows[0].status !== 'Interview') {
+      await client.query('ROLLBACK');
+
       return res.status(409).json({
         message: 'Interviews can only be scheduled for applications with Interview status'
       });
     }
 
-    const result = await pool.query(
+    const result = await client.query(
       `INSERT INTO interviews (
         application_id,
         interview_date,
@@ -63,16 +71,41 @@ export const createInterview = async (req, res) => {
       [application_id, interview_date, interview_time, timezone, interview_type, location ?? null, meeting_link ?? null, notes ?? null]
     );
 
+    await client.query(
+      `INSERT INTO application_activities
+      (application_id, activity_type, description, metadata)
+      VALUES ($1, $2, $3, $4)`,
+      [
+        application_id,
+        'interview_scheduled',
+        `Interview scheduled for ${interview_date}`,
+        JSON.stringify({
+          interview_id: result.rows[0].id,
+          interview_date,
+          interview_time: result.rows[0].interview_time,
+          timezone,
+          interview_type
+        })
+      ]
+    );
+
+    await client.query('COMMIT');
+
     return res.status(201).json({
       message: 'Interview created successfully',
       data: result.rows[0]
     });
 
   } catch (error) {
+   
+    await client.query('ROLLBACK');
+
     console.error('Error creating interview:', error);
     return res.status(500).json({
       message: 'Internal server error'
     });
+ } finally {
+   client.release();
  }
 };
 
@@ -81,12 +114,18 @@ export const fetchInterviews = async (req, res) => {
     const userId = req.user.userId;
 
     const result = await pool.query(
-      `SELECT interviews.*
+      `SELECT
+        interviews.*,
+        applications.position,
+        companies.name AS company_name
       FROM interviews
       JOIN applications
-      ON interviews.application_id = applications.id
+        ON interviews.application_id = applications.id
+      JOIN companies
+        ON applications.companyid = companies.id
       WHERE applications.userid = $1
-      ORDER BY interviews.interview_date ASC,
+      ORDER BY
+        interviews.interview_date ASC,
         interviews.interview_time ASC;`,
       [userId]  
     );

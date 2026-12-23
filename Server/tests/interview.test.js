@@ -35,7 +35,8 @@ beforeAll(async () => {
     .post('/api/companies')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      name: `Interview Test Company ${uniqueId}`
+      name: `Interview Test Company ${uniqueId}`,
+      industry: 'Technology'
     });
 
   expect(companyResponse.status).toBe(201);
@@ -82,7 +83,8 @@ beforeAll(async () => {
     .post('/api/companies')
     .set('Authorization', `Bearer ${otherToken}`)
     .send({
-      name: `Foreign Interview Test Company ${uniqueId}`
+      name: `Foreign Interview Test Company ${uniqueId}`,
+      industry: 'Technology'
     });
 
   expect(foreignCompanyResponse.status).toBe(201);
@@ -142,7 +144,28 @@ describe('POST /api/interviews', () => {
     expect(savedInterview.rows[0].application_id).toBe(
       ownedInterviewApplicationId
     );
-    expect(savedInterview.rows[0].status).toBe('Scheduled'); 
+    expect(savedInterview.rows[0].status).toBe('Scheduled');
+    
+    const savedActivity = await pool.query(
+      `SELECT *
+      FROM application_activities
+      WHERE application_id = $1
+      AND activity_type = 'interview_scheduled'
+      ORDER BY created_at DESC
+      LIMIT 1`,
+      [ownedInterviewApplicationId]
+    );
+
+    expect(savedActivity.rows).toHaveLength(1);
+
+    expect(savedActivity.rows[0].description).toContain('2026-12-01');
+
+    expect(savedActivity.rows[0].metadata).toMatchObject({
+      interview_date: '2026-12-01',
+      interview_time: '10:00:00',
+      timezone: 'Africa/Lagos',
+      interview_type: 'Technical Interview'
+    });
 
     createdInterviewIds.push(response.body.data.id);
 
@@ -163,6 +186,61 @@ describe('POST /api/interviews', () => {
     expect(new Date(response.body.data.created_at).toString())
     .not.toBe('Invalid Date');
 
+  });
+
+  test('should create a separate activity for each interview round', async () => {
+    const firstResponse = await request(app)
+      .post('/api/interviews')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        application_id: ownedInterviewApplicationId,
+        interview_date: '2026-12-10',
+        interview_time: '10:00',
+        timezone: 'Africa/Lagos',
+        interview_type: 'Technical Interview'
+      });
+
+    const secondResponse = await request(app)
+    .post('/api/interviews')
+    .set('Authorization', `Bearer ${token}`)
+    .send({
+      application_id: ownedInterviewApplicationId,
+      interview_date: '2026-12-15',
+      interview_time: '14:00',
+      timezone: 'Africa/Lagos',
+      interview_type: 'Final Interview'
+    });
+
+    expect(firstResponse.status).toBe(201);
+    expect(secondResponse.status).toBe(201);
+
+    createdInterviewIds.push(
+      firstResponse.body.data.id,
+      secondResponse.body.data.id
+    );
+
+    const activities = await pool.query(
+      `SELECT *
+      FROM application_activities
+      WHERE application_id = $1
+      AND activity_type = 'interview_scheduled'
+      ORDER BY created_at ASC`,
+      [ownedInterviewApplicationId]
+    );
+
+    expect(activities.rows).toHaveLength(3);
+
+    expect(
+      activities.rows.some(activity =>
+        activity.description.includes('2026-12-10')
+      )
+    ).toBe(true);
+
+    expect(
+      activities.rows.some(activity =>
+        activity.description.includes('2026-12-15')
+      )
+    ).toBe(true);
   });
 
   test('should reject requests with missing required fields', async () => {
@@ -340,13 +418,19 @@ describe('GET /api/interviews', () => {
   test('should return all interviews for the authenticated user', async () => {
 
     const result = await pool.query(
-      `SELECT interviews.id
+      `SELECT
+        interviews.id,
+        applications.position,
+        companies.name AS company_name
       FROM interviews
       JOIN applications
-      ON interviews.application_id = applications.id
+        ON interviews.application_id = applications.id
+      JOIN companies
+        ON applications.companyid = companies.id
       WHERE applications.userid = $1
-      ORDER BY interviews.interview_date ASC,
-      interviews.interview_time ASC`,
+      ORDER BY
+        interviews.interview_date ASC,
+        interviews.interview_time ASC`,
       [userId]
     );
 
@@ -358,6 +442,14 @@ describe('GET /api/interviews', () => {
 
     const expectedIds = result.rows.map(row => row.id);
     const actualIds = response.body.data.map(interview => interview.id);
+        for (const expectedInterview of result.rows) {
+      const actualInterview = response.body.data.find(
+        interview => interview.id === expectedInterview.id
+      );
+
+      expect(actualInterview.position).toBe(expectedInterview.position);
+      expect(actualInterview.company_name).toBe(expectedInterview.company_name);
+    }
     
     
     expect(Array.isArray(response.body.data)).toBe(true);

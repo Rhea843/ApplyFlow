@@ -32,7 +32,10 @@ beforeAll(async () => {
   const response = await request(app)
     .post('/api/companies')
     .set('Authorization', `Bearer ${token}`)
-    .send({ name: companyName });
+   .send({
+      name: companyName,
+      industry: 'Technology'
+    });
 
   expect(response.status).toBe(201);
 
@@ -45,7 +48,10 @@ beforeAll(async () => {
   const response2 = await request(app)
     .post('/api/companies')
     .set('Authorization', `Bearer ${anotherUserToken}`)
-    .send({ name: anotherCompanyName });
+    .send({
+      name: anotherCompanyName,
+      industry: 'Technology'
+    });
 
   expect(response2.status).toBe(201);
 
