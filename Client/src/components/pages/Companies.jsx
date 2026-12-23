@@ -137,7 +137,7 @@ function Companies() {
                   </button>
 
                   <Link
-                    to={`/applications?company=${company.id}`}
+                    to={`/applications?company=${encodeURIComponent(company.name)}`}
                     className="text-sm text-gray-600 hover:underline"
                   >
                     View application history
